@@ -5,22 +5,18 @@
   <link rel="icon" type="image/png" href="favicon.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Пользовательское соглашение | Студия «Артель»</title>
-  <link rel="stylesheet" href="styles.css?v=20261027b">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body class="legal-page terms-page">
-<div class="site-bg-slider" aria-hidden="true"></div>
-<div class="site-background-overlay" aria-hidden="true"></div>
+<video class="site-hero-video" muted loop playsinline preload="none" poster="assets/background.webp" aria-hidden="true"></video>
 <header class="header">
   <div class="header-gradient"></div>
   <div class="burger" aria-label="Открыть меню">☰</div>
   <nav>
     <a href="index.html#aboutme">О НАС</a>
     <a href="index.html#services">УСЛУГИ</a>
-    <a href="index.html#photo">ФОТО</a>
     <a href="index.html#portfolio">ПОРТФОЛИО</a>
-    <a href="index.html#video">ВИДЕО</a>
     <a href="index.html#reviews">ОТЗЫВЫ</a>
-    <a href="index.html#faq">FAQ</a>
     <a href="index.html#contacts">КОНТАКТЫ</a>
   </nav>
 </header>
@@ -49,14 +45,6 @@
   <p>По интересующим вопросам обращайтесь: <a href="mailto:studio-artel-tula@yandex.ru">studio-artel-tula@yandex.ru</a>.</p>
 </div>  </main>
   <footer class="legal-footer">© Студия звукозаписи «Артель», 2026<div class="music-footer-note" style="font-size:12px;opacity:.6;max-width:720px;margin:8px auto 0;line-height:1.4">Meta Platforms Inc. и принадлежащая ей социальная сеть Instagram признаны экстремистскими организациями, их деятельность запрещена на территории РФ.</div></footer>
-<script>
-const burger=document.querySelector('.burger');
-const nav=document.querySelector('.header nav');
-if(burger&&nav){
-  burger.addEventListener('click',()=>nav.classList.toggle('active'));
-  nav.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>nav.classList.remove('active')));
-}
-</script>
-<script src="bg-slider.js" defer></script>
+<script src="site.js" defer></script>
 </body>
 </html>
