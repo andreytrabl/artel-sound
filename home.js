@@ -271,3 +271,97 @@ window.randStart = function (key, n) {
     window.addEventListener('resize', check);
   });
 })();
+
+// Hero reels: keep only the current clip attached to a decoder.
+(function () {
+  const gallery = document.querySelector('.hero-video-gallery');
+  const track = gallery.querySelector('.hero-video-track');
+  const cards = Array.from(track.children);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const network = navigator.connection;
+  let active = window.randStart('hero', cards.length);
+  let visible = false;
+  let ready = document.readyState === 'complete';
+  let timer;
+
+  const video = document.createElement('video');
+  video.muted = video.defaultMuted = video.loop = video.playsInline = true;
+  video.disablePictureInPicture = true;
+  video.disableRemotePlayback = true;
+  video.preload = 'none';
+  video.addEventListener('playing', () => { video.style.opacity = '1'; });
+
+  function syncPlayback() {
+    clearTimeout(timer);
+    const limited = network?.saveData || ['slow-2g', '2g', '3g'].includes(network?.effectiveType);
+    const play = ready && visible && !document.hidden && !reduced.matches && !limited;
+    if (video.parentElement && (!play || video.parentElement !== cards[active])) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      video.remove();
+    }
+    if (!play || video.parentElement) return;
+    // Skip intermediate cards when several swipes follow one another.
+    timer = setTimeout(() => {
+      const card = cards[active];
+      video.style.opacity = '0';
+      card.append(video);
+      video.src = card.dataset.src;
+      video.play().catch(() => {});
+    }, 350);
+  }
+
+  function move(step) {
+    const n = cards.length;
+    active = (active + step + n) % n;
+    cards.forEach((card, i) => {
+      let offset = i - active;
+      if (offset > n / 2) offset -= n;
+      if (offset < -n / 2) offset += n;
+      const depth = Math.abs(offset);
+      const scale = depth === 0 ? 1 : depth === 1 ? .82 : .68;
+      card.dataset.depth = depth;
+      card.style.opacity = depth <= 3 ? 1 : 0;
+      card.style.zIndex = 100 - depth;
+      card.style.transform = `translate3d(${offset * 58 - 50}%, -50%, ${Math.max(-620, -depth * 210)}px) rotateY(${offset * -24}deg) scale(${scale})`;
+    });
+    syncPlayback();
+  }
+
+  let drag;
+  track.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    drag = { id: e.pointerId, x: e.clientX };
+    track.setPointerCapture(e.pointerId);
+  });
+  track.addEventListener('pointerup', e => {
+    if (drag?.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x;
+    drag = null;
+    if (Math.abs(dx) > 45) move(dx < 0 ? 1 : -1);
+  });
+  track.addEventListener('pointercancel', () => { drag = null; });
+  let lastWheel = -Infinity;
+  track.addEventListener('wheel', e => {
+    if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    if (e.timeStamp - lastWheel > 400) move(Math.sign(e.deltaX));
+    lastWheel = e.timeStamp;
+  }, { passive: false });
+  gallery.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    move(e.key === 'ArrowRight' ? 1 : -1);
+  });
+  new IntersectionObserver(([entry]) => {
+    visible = entry.intersectionRatio >= .2;
+    syncPlayback();
+  }, { threshold: .2 }).observe(gallery);
+  window.addEventListener('load', () => { ready = true; syncPlayback(); }, { once: true });
+  document.addEventListener('visibilitychange', syncPlayback);
+  reduced.addEventListener('change', syncPlayback);
+  network?.addEventListener('change', syncPlayback);
+  move(0);
+  requestAnimationFrame(() => track.classList.add('ready'));
+})();

@@ -1508,13 +1508,72 @@ html{background-color:#1b1b1b !important}
 }
 .hero-logo {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(760px, 86vw);
-  height: auto;
-  max-height: 70vh;
+  z-index: 2;
+  left: 3%;
+  top: 4%;
+  width: min(38vw, 980px);
+  height: 88%;
   object-fit: contain;
+  object-position: left center;
   pointer-events: none;
   user-select: none;
+}
+.hero-video-gallery {
+  position: absolute;
+  top: max(12%, 62px, calc(48% - 19vw));
+  right: 2%;
+  width: min(52vw, 850px);
+  height: min(72%, 38vw, 700px);
+  perspective: 1500px;
+}
+.hero-video-track {
+  position: relative;
+  height: 100%;
+  transform-style: preserve-3d;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  cursor: grab;
+}
+.hero-video-track:active { cursor: grabbing; }
+.hero-video-item {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 100%;
+  aspect-ratio: 9 / 16;
+  border-radius: 16px;
+  overflow: hidden;
+  pointer-events: none;
+  background: #141414;
+  opacity: 0;
+  filter: brightness(.72);
+  backface-visibility: hidden;
+}
+.hero-video-track.ready .hero-video-item {
+  transition: transform .55s cubic-bezier(.22,.75,.2,1), opacity .4s ease, filter .4s ease;
+}
+.hero-video-item[data-depth="0"] { filter: none; }
+.hero-video-item[data-depth="1"] { filter: brightness(.82); }
+.hero-video-item[data-depth="2"] { filter: brightness(.58); }
+.hero-video-item img, .hero-video-item video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@media (max-width: 900px) {
+  .hero-logo { top: max(9%, 78px); left: 7%; width: 86%; height: 30%; object-position: center; }
+  .hero-video-gallery { top: max(41%, calc(32% + 78px)); left: 5%; width: 90%; height: 45%; overflow: hidden; }
+}
+@media (max-width: 600px) {
+  .hero-logo { top: max(10%, 78px); left: 6%; width: 88%; height: 28%; }
+  .hero-video-gallery { top: max(40%, calc(30% + 78px)); height: 43%; }
+}
+@media (max-width: 900px) and (orientation: landscape) {
+  .hero-logo { left: 3%; top: 78px; width: 48%; height: calc(100% - 78px); }
+  .hero-video-gallery { left: 51%; width: 48%; top: 84px; height: calc(100% - 100px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-video-track.ready .hero-video-item { transition: none; }
 }
