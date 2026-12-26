@@ -365,3 +365,50 @@ window.randStart = function (key, n) {
   move(0);
   requestAnimationFrame(() => track.classList.add('ready'));
 })();
+
+(() => {
+  const wall = document.querySelector('.release-wall');
+  if (!wall) return;
+
+  const links = Array.from(wall.children);
+  const count = Math.ceil(links.length / 3);
+  const shared = links.filter(link => link.pathname.startsWith('/album/12970024/'));
+
+  for (let i = links.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [links[i], links[j]] = [links[j], links[i]];
+  }
+
+  // Offset the shared artwork in the two rows moving at the same speed.
+  if (shared.length === 2) {
+    const column = Math.floor(Math.random() * count);
+    shared.forEach((link, row) => {
+      const i = links.indexOf(link);
+      const j = row === 0 ? column : 2 * count + (column + 3) % count;
+      [links[i], links[j]] = [links[j], links[i]];
+    });
+  }
+
+  for (let i = 0; i < links.length; i += count) {
+    const row = document.createElement('div');
+    row.className = 'release-row';
+    const group = document.createElement('div');
+    group.className = 'release-group';
+    group.append(...links.slice(i, i + count));
+    const repeat = group.cloneNode(true);
+    repeat.setAttribute('aria-hidden', 'true');
+    repeat.querySelectorAll('a').forEach(link => link.tabIndex = -1);
+    row.append(group, repeat);
+    wall.append(row);
+  }
+
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(([entry]) => {
+      wall.classList.toggle('offscreen', !entry.isIntersecting);
+      if (entry.isIntersecting) {
+        wall.querySelectorAll('img[loading="lazy"]').forEach(img => img.loading = 'eager');
+      }
+    }, { rootMargin: '250px' });
+    observer.observe(wall);
+  }
+})();
