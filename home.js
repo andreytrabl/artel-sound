@@ -1,61 +1,3 @@
-(function () {
-  const orders = document.querySelectorAll('.contact-order');
-  function close(o) {
-    o.querySelector('.contact-order-button').classList.remove('active');
-    o.querySelector('.contact-order-socials').classList.remove('active');
-    o.querySelector('.contact-order-button').setAttribute('aria-expanded', 'false');
-    o.querySelector('.contact-order-socials').setAttribute('aria-hidden', 'true');
-  }
-  orders.forEach((o) => {
-    const b = o.querySelector('.contact-order-button'),
-      r = o.querySelector('.contact-order-socials');
-    b.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const open = !r.classList.contains('active');
-      orders.forEach(close);
-      if (open) {
-        b.classList.add('active');
-        r.classList.add('active');
-        b.setAttribute('aria-expanded', 'true');
-        r.setAttribute('aria-hidden', 'false');
-      }
-    });
-    o.addEventListener('click', (e) => e.stopPropagation());
-  });
-  document.addEventListener('click', () => orders.forEach(close));
-})();
-
-const logos = document.querySelector('.logos-set');
-for (let i = 1; i < 6; i++) {
-  const copy = logos.cloneNode(true);
-  copy.setAttribute('aria-hidden', 'true');
-  logos.parentElement.append(copy);
-}
-
-(function () {
-  document.documentElement.classList.add('reveal-js');
-  const cs = document.querySelectorAll('.music-cards .music-card');
-  if (!('IntersectionObserver' in window)) {
-    cs.forEach((c) => c.classList.add('in'));
-    return;
-  }
-  const io = new IntersectionObserver(
-    (es) =>
-      es.forEach((e) => {
-        if (e.isIntersecting) {
-          e.target.classList.add('in');
-          io.unobserve(e.target);
-        }
-      }),
-    { threshold: 0.15 },
-  );
-  cs.forEach((c) => io.observe(c));
-})();
-
-document
-  .querySelectorAll('.studio h2, .studio-sub, .rc-heading')
-  .forEach((el) => el.classList.add('appear'));
-
 function loadYandexMetrika() {
   if (window.__artelMetrikaLoaded) return;
   window.__artelMetrikaLoaded = true;
@@ -116,161 +58,65 @@ window.randStart = function (key, n) {
   } catch (e) {}
   return r;
 };
-(function () {
-  function initCF(box) {
-    const gap = 'var(--review-gap)';
-    var track = box.querySelector('.cf-track'),
-      items = [].slice.call(track.children),
-      n = items.length,
-      active = window.randStart(
-        'cf-' + (box.id || [].indexOf.call(document.querySelectorAll('.cf'), box)),
-        items.length,
-      ),
-      down = false,
-      sx = 0,
-      dx = 0,
-      moved = false;
-    function render() {
-      items.forEach(function (it, i) {
-        var d = i - active;
-        if (d > n / 2) d -= n;
-        if (d < -n / 2) d += n;
-        it.dataset.position = d;
-        it.classList.toggle('is-active', d === 0);
-        it.style.setProperty('--cf-x', 'calc(' + d + ' * ' + gap + ')');
-        it.style.setProperty('--cf-z', Math.max(-700, -Math.abs(d) * 200) + 'px');
-        it.style.setProperty('--cf-r', Math.max(-52, Math.min(52, d * -24)) + 'deg');
-        it.style.setProperty(
-          '--cf-s',
-          d === 0 ? '1' : Math.abs(d) === 1 ? '.84' : Math.abs(d) === 2 ? '.7' : '.58',
-        );
-        it.style.setProperty('--cf-o', Math.abs(d) > 3 ? '0' : '1');
-        it.style.setProperty('--cf-zi', String(100 - Math.abs(d)));
-        it.style.pointerEvents = Math.abs(d) > 3 ? 'none' : '';
-      });
-    }
-    function go(k) {
-      active = (((active + k) % n) + n) % n;
-      render();
-    }
-    items.forEach(function (it, i) {
-      it.addEventListener(
-        'click',
-        function (e) {
-          if (moved) {
-            e.preventDefault();
-            e.stopPropagation();
-            return;
-          }
-          if (i === active) return;
-          e.preventDefault();
-          e.stopPropagation();
-          active = i;
-          render();
-        },
-        true,
-      );
-    });
-    track.addEventListener('pointerdown', function (e) {
-      down = true;
-      sx = e.clientX;
-      dx = 0;
-      moved = false;
-    });
-    track.addEventListener('pointermove', function (e) {
-      if (down) {
-        dx = e.clientX - sx;
-        if (Math.abs(dx) > 8) moved = true;
-      }
-    });
-    function end() {
-      if (!down) return;
-      down = false;
-      if (Math.abs(dx) > 45) go(dx < 0 ? 1 : -1);
-      setTimeout(function () {
-        moved = false;
-      }, 60);
-    }
-    track.addEventListener('pointerup', end);
-    track.addEventListener('pointercancel', end);
-    track.addEventListener('pointerleave', end);
-    var wl = 0,
-      wacc = 0;
-    box.addEventListener(
-      'wheel',
-      function (e) {
-        var ax = Math.abs(e.deltaX),
-          ay = Math.abs(e.deltaY);
-        if (ax < 2 || ax <= ay || e.ctrlKey) return;
-        e.preventDefault();
-        var now = Date.now();
-        wacc += ax > ay ? e.deltaX : e.deltaY;
-        if (now - wl < 380) {
-          wacc = 0;
-          return;
-        }
-        if (Math.abs(wacc) >= 20) {
-          go(wacc > 0 ? 1 : -1);
-          wl = now;
-          wacc = 0;
-        }
-      },
-      { passive: false },
-    );
-    track.style.touchAction = 'pan-y';
-    render();
+(() => {
+  const track = document.querySelector('.review-track');
+  const cards = Array.from(track.children);
+  const controls = document.querySelector('.review-controls');
+  const dialog = document.querySelector('.rc-modal');
+
+  function move(step) {
+    const stride = cards[1].offsetLeft - cards[0].offsetLeft;
+    const index = Math.round(track.scrollLeft / stride);
+    const next = (index + step + cards.length) % cards.length;
+    track.scrollTo({ left: next * stride });
   }
 
-  document.querySelectorAll('.cf').forEach(initCF);
-})();
-(function () {
-  var cards = [].slice.call(document.querySelectorAll('.cf-reviews .rc-card'));
-  var dlg = document.createElement('div');
-  dlg.className = 'rc-modal';
-  dlg.innerHTML =
-    '<div class="rc-modal-box"><button type="button" class="rc-modal-close" aria-label="Закрыть">×</button><div class="rc-modal-name"></div><div class="rc-modal-text"></div></div>';
-  document.body.appendChild(dlg);
-  function close() {
-    dlg.classList.remove('open');
-    document.body.style.overflow = '';
-  }
-  dlg.addEventListener('click', function (e) {
-    if (e.target === dlg || e.target.classList.contains('rc-modal-close')) close();
+  controls.hidden = false;
+  controls.firstElementChild.addEventListener('click', () => move(-1));
+  controls.lastElementChild.addEventListener('click', () => move(1));
+  track.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    move(event.key === 'ArrowRight' ? 1 : -1);
   });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') close();
-  });
-  cards.forEach(function (c) {
-    var t = c.querySelector('.rc-text');
-    if (!t) return;
-    function check() {
-      var more = c.querySelector('.rc-more');
-      if (t.scrollHeight <= t.clientHeight + 2) {
-        more?.remove();
-        return;
-      }
-      if (!more) {
-        more = document.createElement('button');
-        more.type = 'button';
-        more.className = 'rc-more';
-        more.textContent = 'Читать полностью';
-        t.insertAdjacentElement('afterend', more);
-        more.addEventListener('click', function (e) {
-          e.stopPropagation();
-          dlg.querySelector('.rc-modal-name').textContent = c
-            .querySelector('.rc-name')
-            .textContent.trim();
-          dlg.querySelector('.rc-modal-text').innerHTML = t.innerHTML;
-          dlg.classList.add('open');
-          document.body.style.overflow = 'hidden';
-        });
-      }
+
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) {
+      const rect = dialog.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
     }
-    check();
-    window.addEventListener('load', check);
-    window.addEventListener('resize', check);
   });
+
+  const measure = () => {
+    for (const card of cards) {
+      const text = card.querySelector('.rc-text');
+      card.querySelector('button').hidden = text.scrollHeight <= text.clientHeight + 1;
+    }
+  };
+  for (const card of cards) {
+    const text = card.querySelector('.rc-text');
+    const name = card.querySelector('.rc-name').textContent.trim();
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.textContent = 'Читать полностью';
+    more.setAttribute('aria-label', 'Читать полностью — ' + name);
+    more.addEventListener('click', () => {
+      dialog.querySelector('h3').textContent = name;
+      dialog.querySelector('.review-body').replaceChildren(text.cloneNode(true));
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    });
+    text.after(more);
+  }
+  track.classList.add('ready');
+  measure();
+  document.fonts.ready.then(measure);
+  new ResizeObserver(measure).observe(track);
+  const start = 1 + window.randStart('reviews', cards.length - 2);
+  track.scrollTo({ left: start * (cards[1].offsetLeft - cards[0].offsetLeft), behavior: 'instant' });
 })();
+
 
 // Hero reels: keep only the current clip attached to a decoder.
 (function () {
@@ -371,7 +217,7 @@ window.randStart = function (key, n) {
   if (!wall) return;
 
   const links = Array.from(wall.children);
-  const count = Math.ceil(links.length / 3);
+  const count = Math.floor(links.length / 3);
   const shared = links.filter(link => link.pathname.startsWith('/album/12970024/'));
 
   for (let i = links.length - 1; i > 0; i--) {
@@ -384,17 +230,17 @@ window.randStart = function (key, n) {
     const column = Math.floor(Math.random() * count);
     shared.forEach((link, row) => {
       const i = links.indexOf(link);
-      const j = row === 0 ? column : 2 * count + (column + 3) % count;
+      const j = row === 0 ? column : links.length - count + (column + 3) % count;
       [links[i], links[j]] = [links[j], links[i]];
     });
   }
 
-  for (let i = 0; i < links.length; i += count) {
+  for (const items of [links.slice(0, count), links.slice(count, -count), links.slice(-count)]) {
     const row = document.createElement('div');
     row.className = 'release-row';
     const group = document.createElement('div');
     group.className = 'release-group';
-    group.append(...links.slice(i, i + count));
+    group.append(...items);
     const repeat = group.cloneNode(true);
     repeat.setAttribute('aria-hidden', 'true');
     repeat.querySelectorAll('a').forEach(link => link.tabIndex = -1);
