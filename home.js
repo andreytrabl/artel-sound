@@ -46,55 +46,16 @@ banner.querySelector('button').addEventListener('click', () => {
   showBanner(false);
   loadYandexMetrika();
 });
-window.randStart = function (key, n) {
-  var r = Math.floor(Math.random() * n),
-    last = -1;
-  try {
-    last = parseInt(localStorage.getItem('rs_' + key), 10);
-  } catch (e) {}
-  if (n > 1 && r === last) r = (r + 1 + Math.floor(Math.random() * (n - 1))) % n;
-  try {
-    localStorage.setItem('rs_' + key, String(r));
-  } catch (e) {}
-  return r;
-};
 (() => {
-  const track = document.querySelector('.review-track');
-  const cards = Array.from(track.children);
-  const controls = document.querySelector('.review-controls');
   const dialog = document.querySelector('.rc-modal');
-
-  function move(step) {
-    const stride = cards[1].offsetLeft - cards[0].offsetLeft;
-    const index = Math.round(track.scrollLeft / stride);
-    const next = (index + step + cards.length) % cards.length;
-    track.scrollTo({ left: next * stride });
-  }
-
-  controls.hidden = false;
-  controls.firstElementChild.addEventListener('click', () => move(-1));
-  controls.lastElementChild.addEventListener('click', () => move(1));
-  track.addEventListener('keydown', event => {
-    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-    event.preventDefault();
-    move(event.key === 'ArrowRight' ? 1 : -1);
-  });
-
   dialog.addEventListener('click', event => {
-    if (event.target === dialog) {
-      const rect = dialog.getBoundingClientRect();
-      if (event.clientX < rect.left || event.clientX > rect.right ||
-          event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
-    }
+    if (event.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
   });
-
-  const measure = () => {
-    for (const card of cards) {
-      const text = card.querySelector('.rc-text');
-      card.querySelector('button').hidden = text.scrollHeight <= text.clientHeight + 1;
-    }
-  };
-  for (const card of cards) {
+  const reviews = document.querySelectorAll('.rc-card');
+  for (const card of reviews) {
     const text = card.querySelector('.rc-text');
     const name = card.querySelector('.rc-name').textContent.trim();
     const more = document.createElement('button');
@@ -109,107 +70,134 @@ window.randStart = function (key, n) {
     });
     text.after(more);
   }
-  track.classList.add('ready');
-  measure();
-  document.fonts.ready.then(measure);
-  new ResizeObserver(measure).observe(track);
-  const start = 1 + window.randStart('reviews', cards.length - 2);
-  track.scrollTo({ left: start * (cards[1].offsetLeft - cards[0].offsetLeft), behavior: 'instant' });
-})();
-
-
-// Hero reels: keep only the current clip attached to a decoder.
-(function () {
-  const gallery = document.querySelector('.hero-video-gallery');
-  const track = gallery.querySelector('.hero-video-track');
-  const cards = Array.from(track.children);
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const network = navigator.connection;
-  let active = window.randStart('hero', cards.length);
-  let visible = false;
-  let ready = document.readyState === 'complete';
-  let timer;
-
-  const video = document.createElement('video');
-  video.muted = video.defaultMuted = video.loop = video.playsInline = true;
-  video.disablePictureInPicture = true;
-  video.disableRemotePlayback = true;
-  video.preload = 'none';
-  video.addEventListener('playing', () => { video.style.opacity = '1'; });
-
-  function syncPlayback() {
-    clearTimeout(timer);
-    const limited = network?.saveData || ['slow-2g', '2g', '3g'].includes(network?.effectiveType);
-    const play = ready && visible && !document.hidden && !reduced.matches && !limited;
-    if (video.parentElement && (!play || video.parentElement !== cards[active])) {
-      video.pause();
-      video.removeAttribute('src');
-      video.load();
-      video.remove();
+  function measure() {
+    for (const card of reviews) {
+      const text = card.querySelector('.rc-text');
+      card.querySelector('button').hidden = text.scrollHeight <= text.clientHeight + 1;
     }
-    if (!play || video.parentElement) return;
-    // Skip intermediate cards when several swipes follow one another.
-    timer = setTimeout(() => {
-      const card = cards[active];
-      video.style.opacity = '0';
-      card.append(video);
-      video.src = card.dataset.src;
-      video.play().catch(() => {});
-    }, 350);
   }
 
-  function move(step) {
-    const n = cards.length;
-    active = (active + step + n) % n;
-    cards.forEach((card, i) => {
-      let offset = i - active;
-      if (offset > n / 2) offset -= n;
-      if (offset < -n / 2) offset += n;
-      const depth = Math.abs(offset);
-      const scale = depth === 0 ? 1 : depth === 1 ? .82 : .68;
-      card.dataset.depth = depth;
-      card.style.opacity = depth <= 3 ? 1 : 0;
-      card.style.zIndex = 100 - depth;
-      card.style.transform = `translate3d(${offset * 58 - 50}%, -50%, ${Math.max(-620, -depth * 210)}px) rotateY(${offset * -24}deg) scale(${scale})`;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  for (const rail of document.querySelectorAll('.rail')) {
+    const cards = Array.from(rail.children);
+    const controls = rail.nextElementSibling;
+    const [prev, toggle, next] = controls.children;
+    controls.hidden = false;
+    rail.classList.add('ready');
+    const isReview = rail.closest('#reviews');
+    let position = isReview ? Math.floor(Math.random() * cards.length) : 0;
+    let stride, inset, gapSize, frame, last, motion, drag;
+    let visible = false, hover = false, paused = reduced.matches, holdUntil = 0;
+
+    // Wrap each card only once it has fully left the viewport.
+    function draw() {
+      cards.forEach((card, i) => {
+        const shift = Math.floor((i - position + 1 + (inset - gapSize) / stride) / cards.length) * cards.length;
+        card.style.transform = 'translateX(' + (inset - (position + shift) * stride) + 'px)';
+      });
+    }
+    function layout() {
+      gapSize = parseFloat(getComputedStyle(rail).columnGap);
+      stride = cards[0].getBoundingClientRect().width + gapSize;
+      const slots = Math.max(1, Math.floor((rail.clientWidth + .1) / stride));
+      inset = (rail.clientWidth - slots * stride + gapSize) / 2;
+      draw();
+      if (isReview) measure();
+    }
+    layout();
+    new ResizeObserver(layout).observe(rail);
+
+    function tick(now) {
+      frame = 0;
+      if (!visible || drag || dialog.open) return;
+      if (motion) {
+        const t = Math.min(1, (now - motion.start) / 330);
+        position = motion.from + (motion.to - motion.from) * (1 - (1 - t) ** 3);
+        if (t === 1) motion = null;
+      } else {
+        if (paused || hover || rail.querySelector(':focus-visible')) return;
+        if (now > holdUntil) position += Math.min(50, now - last) / (isReview ? 19000 : 11500);
+      }
+      last = now;
+      draw();
+      frame = requestAnimationFrame(tick);
+    }
+    function resume() {
+      if (visible && !frame) {
+        last = performance.now();
+        frame = requestAnimationFrame(tick);
+      }
+    }
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      resume();
+    }).observe(rail);
+    function go(to) {
+      holdUntil = performance.now() + 2400;
+      if (reduced.matches) {
+        position = to;
+        motion = null;
+        draw();
+      } else {
+        motion = { from: position, to, start: performance.now() };
+        resume();
+      }
+    }
+    function step(direction) { go(Math.round(motion?.to ?? position) + direction); }
+    prev.onclick = () => step(-1);
+    next.onclick = () => step(1);
+    function setPaused(value) {
+      paused = value;
+      toggle.setAttribute('aria-label', value ? 'Запустить прокрутку' : 'Приостановить прокрутку');
+      toggle.querySelector('path').setAttribute('d', value ? 'M6 4v16l13-8Z' : 'M8 5v14M16 5v14');
+      resume();
+    }
+    setPaused(paused);
+    toggle.onclick = () => setPaused(!paused);
+    reduced.addEventListener('change', () => setPaused(reduced.matches));
+    dialog.addEventListener('close', resume);
+    rail.addEventListener('pointerenter', e => { hover = e.pointerType === 'mouse'; });
+    rail.addEventListener('pointerleave', () => { hover = false; resume(); });
+    rail.addEventListener('focusin', e => {
+      if (!e.target.matches(':focus-visible')) return;
+      motion = null;
+      position = cards.indexOf(e.target.closest('article'));
+      draw();
     });
-    syncPlayback();
+    rail.addEventListener('focusout', resume);
+    rail.addEventListener('keydown', e => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      e.preventDefault();
+      const direction = e.key === 'ArrowRight' ? 1 : -1;
+      const targets = Array.from(rail.querySelectorAll('a, button:not([hidden])'));
+      const index = targets.indexOf(e.target);
+      targets[(index + direction + targets.length) % targets.length]?.focus({ preventScroll: true });
+    });
+    rail.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0 || e.pointerType === 'mouse') return;
+      motion = null;
+      drag = { x: e.clientX, start: position };
+    });
+    rail.addEventListener('pointermove', e => {
+      if (!drag || !e.isPrimary) return;
+      const dx = drag.x - e.clientX;
+      if (!drag.moved && Math.abs(dx) < 8) return;
+      drag.moved = true;
+      rail.setPointerCapture(e.pointerId);
+      position = drag.start + dx / stride;
+      draw();
+    });
+    function end(e) {
+      if (!drag || !e.isPrimary) return;
+      const { moved, start } = drag;
+      drag = null;
+      if (moved) go(Math.round(start) + Math.sign(position - start) * Math.floor(Math.abs(position - start) + .8));
+      resume();
+    }
+    rail.addEventListener('pointerup', end);
+    rail.addEventListener('pointercancel', end);
   }
-
-  let drag;
-  track.addEventListener('pointerdown', e => {
-    if (!e.isPrimary || e.button !== 0) return;
-    drag = { id: e.pointerId, x: e.clientX };
-    track.setPointerCapture(e.pointerId);
-  });
-  track.addEventListener('pointerup', e => {
-    if (drag?.id !== e.pointerId) return;
-    const dx = e.clientX - drag.x;
-    drag = null;
-    if (Math.abs(dx) > 45) move(dx < 0 ? 1 : -1);
-  });
-  track.addEventListener('pointercancel', () => { drag = null; });
-  let lastWheel = -Infinity;
-  track.addEventListener('wheel', e => {
-    if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-    e.preventDefault();
-    if (e.timeStamp - lastWheel > 400) move(Math.sign(e.deltaX));
-    lastWheel = e.timeStamp;
-  }, { passive: false });
-  gallery.addEventListener('keydown', e => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    e.preventDefault();
-    move(e.key === 'ArrowRight' ? 1 : -1);
-  });
-  new IntersectionObserver(([entry]) => {
-    visible = entry.intersectionRatio >= .2;
-    syncPlayback();
-  }, { threshold: .2 }).observe(gallery);
-  window.addEventListener('load', () => { ready = true; syncPlayback(); }, { once: true });
-  document.addEventListener('visibilitychange', syncPlayback);
-  reduced.addEventListener('change', syncPlayback);
-  network?.addEventListener('change', syncPlayback);
-  move(0);
-  requestAnimationFrame(() => track.classList.add('ready'));
+  document.fonts.ready.then(measure);
 })();
 
 (() => {
