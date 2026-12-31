@@ -80,14 +80,11 @@ banner.querySelector('button').addEventListener('click', () => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   for (const rail of document.querySelectorAll('.rail')) {
     const cards = Array.from(rail.children);
-    const controls = rail.nextElementSibling;
-    const [prev, toggle, next] = controls.children;
-    controls.hidden = false;
     rail.classList.add('ready');
     const isReview = rail.closest('#reviews');
     let position = isReview ? Math.floor(Math.random() * cards.length) : 0;
-    let stride, inset, gapSize, frame, last, motion, drag;
-    let visible = false, hover = false, paused = reduced.matches, holdUntil = 0;
+    let stride, inset, gapSize, slots, frame, last, motion, drag;
+    let visible = false, hover = false, holdUntil = 0;
 
     // Wrap each card only once it has fully left the viewport.
     function draw() {
@@ -99,7 +96,7 @@ banner.querySelector('button').addEventListener('click', () => {
     function layout() {
       gapSize = parseFloat(getComputedStyle(rail).columnGap);
       stride = cards[0].getBoundingClientRect().width + gapSize;
-      const slots = Math.max(1, Math.floor((rail.clientWidth + .1) / stride));
+      slots = Math.max(1, Math.floor((rail.clientWidth + .1) / stride));
       inset = (rail.clientWidth - slots * stride + gapSize) / 2;
       draw();
       if (isReview) measure();
@@ -115,7 +112,7 @@ banner.querySelector('button').addEventListener('click', () => {
         position = motion.from + (motion.to - motion.from) * (1 - (1 - t) ** 3);
         if (t === 1) motion = null;
       } else {
-        if (paused || hover || rail.querySelector(':focus-visible')) return;
+        if (reduced.matches || hover || rail.querySelector(':focus-visible')) return;
         if (now > holdUntil) position += Math.min(50, now - last) / (isReview ? 19000 : 11500);
       }
       last = now;
@@ -143,25 +140,14 @@ banner.querySelector('button').addEventListener('click', () => {
         resume();
       }
     }
-    function step(direction) { go(Math.round(motion?.to ?? position) + direction); }
-    prev.onclick = () => step(-1);
-    next.onclick = () => step(1);
-    function setPaused(value) {
-      paused = value;
-      toggle.setAttribute('aria-label', value ? 'Запустить прокрутку' : 'Приостановить прокрутку');
-      toggle.querySelector('path').setAttribute('d', value ? 'M6 4v16l13-8Z' : 'M8 5v14M16 5v14');
-      resume();
-    }
-    setPaused(paused);
-    toggle.onclick = () => setPaused(!paused);
-    reduced.addEventListener('change', () => setPaused(reduced.matches));
+    reduced.addEventListener('change', resume);
     dialog.addEventListener('close', resume);
     rail.addEventListener('pointerenter', e => { hover = e.pointerType === 'mouse'; });
     rail.addEventListener('pointerleave', () => { hover = false; resume(); });
     rail.addEventListener('focusin', e => {
       if (!e.target.matches(':focus-visible')) return;
       motion = null;
-      position = cards.indexOf(e.target.closest('article'));
+      position = cards.indexOf(e.target.closest('article')) - (slots - 1) / 2;
       draw();
     });
     rail.addEventListener('focusout', resume);
@@ -174,7 +160,8 @@ banner.querySelector('button').addEventListener('click', () => {
       targets[(index + direction + targets.length) % targets.length]?.focus({ preventScroll: true });
     });
     rail.addEventListener('pointerdown', e => {
-      if (!e.isPrimary || e.button !== 0 || e.pointerType === 'mouse') return;
+      if (!e.isPrimary || e.button !== 0 || (e.pointerType === 'mouse' && e.target.closest('a, button'))) return;
+      if (e.pointerType === 'mouse') rail.setPointerCapture(e.pointerId);
       motion = null;
       drag = { x: e.clientX, start: position };
     });
